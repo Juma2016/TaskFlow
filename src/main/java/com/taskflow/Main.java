@@ -1,28 +1,28 @@
-
 package com.taskflow;
 
+import com.taskflow.api.TaskApp;
 import com.taskflow.db.DatabaseManager;
-
+import com.taskflow.db.SqliteTaskRepository;
+import com.taskflow.db.TaskRepository;
+import com.taskflow.service.TaskService;
 import io.javalin.Javalin;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        Javalin app = Javalin.create(config -> {
+        // Initialize the SQLite database.
+        DatabaseManager databaseManager = new DatabaseManager();
 
-            config.routes.get("/", ctx -> {
-                ctx.result("Willkommen bei TaskFlow!");
-            });
+        // Create the SQLite repository.
+        TaskRepository taskRepository =
+                new SqliteTaskRepository(databaseManager);
 
-            config.routes.get("/api/tasks", ctx -> {
-                ctx.result("Hier werden die Aufgaben angezeigt.");
-            });
+        // Create the service responsible for managing tasks.
+        TaskService taskService = new TaskService(taskRepository);
 
-        }).start(7070);
-
-        DatabaseManager dbManager = new DatabaseManager();
-        System.out.println("Program started successfully, database is ready!");
-
+        // Create and start the Javalin application on port 7070.
+        Javalin app = TaskApp.createApp(taskService);
+        app.start(7070);
     }
 }

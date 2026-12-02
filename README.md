@@ -1,49 +1,57 @@
 # TaskFlow
 
-Task-Management-Webanwendung für die Lehrveranstaltung Software Quality.
+Wir entwickeln TaskFlow als Webanwendung für die Lehrveranstaltung Software Quality. Damit sollen Benutzer ihre Aufgaben anlegen, bearbeiten, filtern und löschen können.
 
 **Team QualityForge:** Mario Shenouda, Ali Zolfaghari, Maryam Taied, Liyu Wu.
 
-## Stand
+## Unser aktueller Stand
 
-Lauffähiges Java-/Maven-/Javalin-Gerüst mit zwei Beispielrouten. Noch keine Aufgabenverwaltung, SQLite-Persistenz, JSON-API oder vollständige Browseroberfläche. Qualitätsplanung und Sitzungsprotokoll liegen unter docs/.
+Datenbank (SQLite), Aufgabenlogik (`TaskService`), Eingabeprüfung (`TaskValidator`), JSON-Backup und die REST-API mit Javalin sind eingebaut und mit automatisierten Tests (JUnit 5, Mockito und JaCoCo) geprüft. Als Nächstes bauen wir die Browseroberfläche unter `src/main/resources/public/` weiter aus.
 
-- [Qualitätsplan](docs/Qualitaetsplan.md)
-- [Fortschritt vom 27.10.2026](docs/Fortschritt_2026-10-27.md)
+- [Unsere Qualitätsplanung](docs/Qualitaetsplan.md)
+- [Unser Fortschritt vom 27.10.2026](docs/Fortschritt_2026-10-27.md)
+- [Unser Walkthrough und Fortschritt vom 13.11.2026](docs/Fortschritt_2026-11-13.md)
 
-## Voraussetzungen und Start
+## Projekt starten
 
-- JDK 17 oder höher, Maven 3.9.x und Git.
-- Den Ordner mit dieser pom.xml direkt in VS Code öffnen und den Maven-Import abwarten.
-- java -version und mvn -version prüfen; Maven muss ein JDK verwenden.
+Wir brauchen ein JDK ab Version 17, Maven 3.9.x und Git. In VS Code öffnen wir den Ordner mit der `pom.xml` und warten, bis VS Code das Maven-Projekt geladen hat.
+
+Mit `java -version` und `mvn -version` prüfen wir die installierten Versionen. Danach starten wir im Projektordner:
 
 ```sh
 mvn clean compile
 mvn compile exec:java
 ```
 
-Anwendung: http://localhost:7070/ . Stoppen mit Ctrl+C im ausführenden Terminal.
+Die Anwendung läuft unter `http://localhost:7070/`. Mit `Ctrl+C` im Terminal stoppen wir sie wieder.
 
-| Route | Aktuelles Ergebnis |
+## Verfügbare Routen (REST-API)
+
+| Methode & Route | Beschreibung |
 |---|---|
-| GET / | HTTP 200, Willkommen bei TaskFlow! |
-| GET /api/tasks | HTTP 200, Hier werden die Aufgaben angezeigt. |
+| `GET /` | Begrüßungstext („Willkommen bei TaskFlow!“) |
+| `GET /ui/` | Statische Dateien für die Browseroberfläche (`src/main/resources/public/`) |
+| `GET /api/tasks` | Alle Aufgaben als JSON abrufen (optional mit `?status=`, `?priority=`, `?dueFilter=`, `?keyword=`) |
+| `GET /api/tasks/{id}` | Einzelne Aufgabe inkl. Status-Historie abrufen |
+| `POST /api/tasks` | Neue Aufgabe erstellen (JSON-Body mit `title`, `description`, `priority`, `dueDate`) |
+| `PUT /api/tasks/{id}` | Bestehende Aufgabe aktualisieren |
+| `DELETE /api/tasks/{id}` | Aufgabe löschen |
+| `GET /api/tasks/stats` | Statistik (Gesamtanzahl, Anzahl pro Status und überfällige Aufgaben) |
+| `POST /api/tasks/backup` | Aktuelle Datenbasis als JSON-Datei mit Zeitstempel im Ordner `backups/` sichern |
 
-Die zweite Route ist ein Text-Platzhalter; der geforderte JSON-Vertrag folgt später.
+## Tests und Testabdeckung ausführen
 
-## Manuelle Gerüstprüfung
-
-In einem zweiten Terminal bei laufender Anwendung:
+Mit folgendem Befehl führen wir alle Unit-, Repository-, Mockito- und API-Tests aus und erzeugen den JaCoCo-Bericht:
 
 ```sh
-curl -i http://localhost:7070/
-curl -i http://localhost:7070/api/tasks
+mvn test
 ```
 
-Beide Antworten müssen Status 200 und die oben genannten Texte liefern. Diese Smoke-Tests ersetzen keine Fachtests. Automatisierte Tests und Testabdeckung sind noch nicht eingerichtet.
+Der Coverage-Bericht liegt danach unter `target/site/jacoco/index.html`. Aktuell erreichen wir über **90 % Testabdeckung** (Vorgabe: mindestens 80 % für die Geschäftslogik).
 
-Bei „Address already in use“ den bisherigen lokalen Server mit Ctrl+C stoppen. Bei Package-/Importfehlern den richtigen Projektordner öffnen und den Maven-Import prüfen. Warnungen von Maven unter neueren JDKs sind von tatsächlichen Buildfehlern zu unterscheiden; Kontrollbuild mit JDK 21 wurde erfolgreich durchgeführt.
+## Projekt- und Paketstruktur
 
+<<<<<<< HEAD
 ## Struktur und Qualitätskonventionen
 
 - src/main/java/com/taskflow/Main.java: Programmeinstieg und Beispielrouten.
@@ -77,3 +85,18 @@ Die Persistenzschicht und die zugehörigen Datenmodelle von **TaskFlow** sind wi
 | `TaskStatus.java` | Enum zur Definition der möglichen Aufgabenstatus (`OFFEN`, `IN_BEARBEITUNG`, `ABGESCHLOSSEN`). |
 | `TaskFilterCriteria.java` | Kapselt Such- und Filterkriterien (Status, Priorität, Fälligkeitszeitraum wie überfällig/heute/diese Woche, Suchbegriff) für Datenbankabfragen. |
 | `TaskStatistics.java` | Datentransferobjekt (DTO) zur Bündelung der aggregierten Aufgabenstatistiken (Anzahl pro Status, überfällige Aufgaben, Gesamtanzahl). |
+=======
+| Pfad / Package | Inhalt |
+|---|---|
+| `src/main/java/com/taskflow/Main.java` | Startpunkt der Anwendung (initialisiert DB, Service und startet Javalin auf Port 7070). |
+| `src/main/java/com/taskflow/api/TaskApp.java` | Konfiguration der Javalin-App, REST-Routen, Fehlerbehandlung und Static-Files. |
+| `src/main/java/com/taskflow/service/TaskService.java` | Geschäftslogik für Aufgaben, Filterung, Statistik und Backup. |
+| `src/main/java/com/taskflow/validation/TaskValidator.java` | Prüfung der Pflichtfelder (`title`, `priority`). |
+| `src/main/java/com/taskflow/dto/CreateTaskRequest.java` | Request-Objekt für das Erstellen und Aktualisieren von Aufgaben. |
+| `src/main/java/com/taskflow/db/` | `DatabaseManager`, `TaskRepository` und `SqliteTaskRepository` für den SQLite-Datenzugriff und JSON-Backups. |
+| `src/main/java/com/taskflow/model/` | Datenmodelle (`Task`, `Priority`, `TaskStatus`, `TaskStatusHistory`, `TaskFilterCriteria`, `TaskStatistics`). |
+| `src/main/resources/schema.sql` | SQLite-Tabellen (`tasks`, `task_status_history`) und Indizes. |
+| `src/main/resources/public/` | Ordner für die Web-Oberfläche (HTML/CSS/JS). |
+| `src/test/java/com/taskflow/` | Automatisierte Tests (`TaskApiTest`, `TaskServiceTest`, `TaskServiceMockitoTest`, `TaskValidatorTest`, `SqliteTaskRepositoryTest`). |
+| `docs/` | Qualitätsplan und Fortschrittsberichte. |
+>>>>>>> 38145ef934c840f9701b4b1ead8162a941a59c02

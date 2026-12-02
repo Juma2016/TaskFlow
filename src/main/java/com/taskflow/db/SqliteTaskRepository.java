@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Types;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -47,6 +46,9 @@ public class SqliteTaskRepository implements TaskRepository {
 
     @Override
     public Task save(Task task) {
+        if (task.getUserId() == null || task.getUserId().isBlank()) {
+            throw new IllegalArgumentException("userId can not be empty or null");
+        }
         if (task.getId() == null || task.getId().isBlank()) {
             task.setId(UUID.randomUUID().toString());
         }
@@ -61,8 +63,8 @@ public class SqliteTaskRepository implements TaskRepository {
         }
 
         String insertTaskSql = """
-                INSERT INTO tasks (id, title, description, priority, status, due_date, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO tasks (id, user_id, title, description, priority, status, due_date, created_at, deleted)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 """;
         String insertHistorySql = """
                 INSERT INTO task_status_history (task_id, old_status, new_status, changed_at)
@@ -75,12 +77,13 @@ public class SqliteTaskRepository implements TaskRepository {
                  PreparedStatement historyStmt = conn.prepareStatement(insertHistorySql)) {
 
                 taskStmt.setString(1, task.getId());
-                taskStmt.setString(2, task.getTitle());
-                taskStmt.setString(3, task.getDescription());
-                taskStmt.setString(4, task.getPriority().name());
-                taskStmt.setString(5, task.getStatus().name());
-                taskStmt.setString(6, task.getDueDate() != null ? task.getDueDate().toString() : null);
-                taskStmt.setString(7, task.getCreatedAt().toString());
+                taskStmt.setString(2, task.getUserId());
+                taskStmt.setString(3, task.getTitle());
+                taskStmt.setString(4, task.getDescription());
+                taskStmt.setString(5, task.getPriority().name());
+                taskStmt.setString(6, task.getStatus().name());
+                taskStmt.setString(7, task.getDueDate() != null ? task.getDueDate().toString() : null);
+                taskStmt.setString(8, task.getCreatedAt().toString());
                 taskStmt.executeUpdate();
 
                 // Record the creation history of the initial state
@@ -102,12 +105,13 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Optional<Task> findById(String id) {
-        String sql = "SELECT id, title, description, priority, status, due_date, created_at FROM tasks WHERE id = ?";
+    public Optional<Task> findById(String userId, String id) {
+        String sql = "SELECT id, user_id, title, description, priority, status, due_date, created_at FROM tasks WHERE id = ? AND user_id = ? AND deleted = 0";
         try (Connection conn = dbManager.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, id);
+            stmt.setString(2, userId);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (!rs.next()) {
                     return Optional.empty();
@@ -122,10 +126,11 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public List<Task> findAll(TaskFilterCriteria criteria) {
+    public List<Task> findAll(String userId, TaskFilterCriteria criteria) {
         StringBuilder sql = new StringBuilder(
-                "SELECT id, title, description, priority, status, due_date, created_at FROM tasks WHERE 1=1");
+                "SELECT id, user_id, title, description, priority, status, due_date, created_at FROM tasks WHERE 1=1 AND user_id = ? AND deleted = 0");
         List<Object> params = new ArrayList<>();
+        params.add(userId);
 
         if (criteria != null) {
             if (criteria.getStatus() != null) {
@@ -143,11 +148,11 @@ public class SqliteTaskRepository implements TaskRepository {
                 params.add(pattern);
             }
             if (criteria.getDueFilter() != null) {
-                LocalDateTime now = LocalDateTime.now();
                 switch (criteria.getDueFilter()) {
                     case OVERDUE -> {
+                        LocalDate today = LocalDate.now();
                         sql.append(" AND due_date IS NOT NULL AND due_date < ? AND status != 'ABGESCHLOSSEN'");
-                        params.add(now.toString());
+                        params.add(today.atStartOfDay().toString());
                     }
                     case TODAY -> {
                         LocalDate today = LocalDate.now();
@@ -199,12 +204,12 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public boolean update(Task task) {
-        String selectOldStatusSql = "SELECT status FROM tasks WHERE id = ?";
+    public boolean update(String userId, Task task) {
+        String selectOldStatusSql = "SELECT status FROM tasks WHERE id = ? AND user_id = ? AND deleted = 0";
         String updateTaskSql = """
                 UPDATE tasks
                 SET title = ?, description = ?, priority = ?, status = ?, due_date = ?
-                WHERE id = ?
+                WHERE id = ? AND user_id = ? AND deleted = 0
                 """;
         String insertHistorySql = """
                 INSERT INTO task_status_history (task_id, old_status, new_status, changed_at)
@@ -217,6 +222,7 @@ public class SqliteTaskRepository implements TaskRepository {
                 TaskStatus oldStatus = null;
                 try (PreparedStatement selectStmt = conn.prepareStatement(selectOldStatusSql)) {
                     selectStmt.setString(1, task.getId());
+                    selectStmt.setString(2, userId);
                     try (ResultSet rs = selectStmt.executeQuery()) {
                         if (!rs.next()) {
                             conn.rollback();
@@ -233,6 +239,7 @@ public class SqliteTaskRepository implements TaskRepository {
                     updateStmt.setString(4, task.getStatus().name());
                     updateStmt.setString(5, task.getDueDate() != null ? task.getDueDate().toString() : null);
                     updateStmt.setString(6, task.getId());
+                    updateStmt.setString(7, userId);
                     updateStmt.executeUpdate();
                 }
 
@@ -259,13 +266,14 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public boolean deleteById(String id) {
-        // The `ON DELETE CASCADE` foreign key will automatically clean up associated records in `task_status_history`.
-        String sql = "DELETE FROM tasks WHERE id = ?";
+    public boolean deleteById(String userId, String id) {
+        // Soft deletion keeps the task and its status history for possible auditing or recovery.
+        String sql = "UPDATE tasks SET deleted = 1 WHERE id = ? AND user_id = ? AND deleted = 0";
         try (Connection conn = dbManager.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, id);
+            stmt.setString(2, userId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new RuntimeException("Failed to delete task: " + e.getMessage(), e);
@@ -273,30 +281,33 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public TaskStatistics getStatistics() {
+    public TaskStatistics getStatistics(String userId) {
         TaskStatistics stats = new TaskStatistics();
         for (TaskStatus s : TaskStatus.values()) {
             stats.getCountByStatus().put(s, 0L);
         }
 
-        String statusCountSql = "SELECT status, COUNT(*) AS cnt FROM tasks GROUP BY status";
-        String overdueCountSql = "SELECT COUNT(*) AS cnt FROM tasks WHERE due_date IS NOT NULL AND due_date < ? AND status != 'ABGESCHLOSSEN'";
+        String statusCountSql = "SELECT status, COUNT(*) AS cnt FROM tasks WHERE deleted = 0 AND user_id = ? GROUP BY status";
+        String overdueCountSql = "SELECT COUNT(*) AS cnt FROM tasks WHERE deleted = 0 AND user_id = ? AND due_date IS NOT NULL AND due_date < ? AND status != 'ABGESCHLOSSEN'";
 
         try (Connection conn = dbManager.getConnection()) {
             long total = 0;
-            try (Statement stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(statusCountSql)) {
-                while (rs.next()) {
-                    TaskStatus status = TaskStatus.valueOf(rs.getString("status"));
-                    long cnt = rs.getLong("cnt");
-                    stats.getCountByStatus().put(status, cnt);
-                    total += cnt;
+            try (PreparedStatement stmt = conn.prepareStatement(statusCountSql)) {
+                stmt.setString(1, userId);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    while (rs.next()) {
+                        TaskStatus status = TaskStatus.valueOf(rs.getString("status"));
+                        long cnt = rs.getLong("cnt");
+                        stats.getCountByStatus().put(status, cnt);
+                        total += cnt;
+                    }
                 }
             }
             stats.setTotalCount(total);
 
             try (PreparedStatement stmt = conn.prepareStatement(overdueCountSql)) {
-                stmt.setString(1, LocalDateTime.now().toString());
+                stmt.setString(1, userId);
+                stmt.setString(2, LocalDate.now().atStartOfDay().toString());
                 try (ResultSet rs = stmt.executeQuery()) {
                     if (rs.next()) {
                         stats.setOverdueCount(rs.getLong("cnt"));
@@ -310,14 +321,14 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public Path exportBackupToJson(Path directory) {
+    public Path exportBackupToJson(String userId, Path directory) {
         try {
             if (!Files.exists(directory)) {
                 Files.createDirectories(directory);
             }
 
             // Query all tasks and their complete status history
-            List<Task> allTasks = findAll(null);
+            List<Task> allTasks = findAll(userId, null);
             try (Connection conn = dbManager.getConnection()) {
                 for (Task task : allTasks) {
                     task.setHistory(findHistoryByTaskId(conn, task.getId()));
@@ -339,14 +350,14 @@ public class SqliteTaskRepository implements TaskRepository {
     }
 
     @Override
-    public void restoreFromJson(Path backupFile) {
+    public void restoreFromJson(String userId, Path backupFile) {
         try {
             List<Task> tasks = objectMapper.readValue(backupFile.toFile(), new TypeReference<>() {});
 
-            String clearTasksSql = "DELETE FROM tasks";
+            String clearTasksSql = "DELETE FROM tasks WHERE user_id = ?";
             String insertTaskSql = """
-                    INSERT INTO tasks (id, title, description, priority, status, due_date, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO tasks (id, user_id, title, description, priority, status, due_date, created_at, deleted)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                     """;
             String insertHistorySql = """
                     INSERT INTO task_status_history (task_id, old_status, new_status, changed_at)
@@ -355,20 +366,22 @@ public class SqliteTaskRepository implements TaskRepository {
 
             try (Connection conn = dbManager.getConnection()) {
                 conn.setAutoCommit(false);
-                try (Statement clearStmt = conn.createStatement();
+                try (PreparedStatement clearStmt = conn.prepareStatement(clearTasksSql);
                      PreparedStatement taskStmt = conn.prepareStatement(insertTaskSql);
                      PreparedStatement historyStmt = conn.prepareStatement(insertHistorySql)) {
 
-                    clearStmt.execute(clearTasksSql);
+                    clearStmt.setString(1, userId);
+                    clearStmt.executeUpdate();
 
                     for (Task task : tasks) {
                         taskStmt.setString(1, task.getId());
-                        taskStmt.setString(2, task.getTitle());
-                        taskStmt.setString(3, task.getDescription());
-                        taskStmt.setString(4, task.getPriority().name());
-                        taskStmt.setString(5, task.getStatus().name());
-                        taskStmt.setString(6, task.getDueDate() != null ? task.getDueDate().toString() : null);
-                        taskStmt.setString(7, task.getCreatedAt().toString());
+                        taskStmt.setString(2, userId);
+                        taskStmt.setString(3, task.getTitle());
+                        taskStmt.setString(4, task.getDescription());
+                        taskStmt.setString(5, task.getPriority().name());
+                        taskStmt.setString(6, task.getStatus().name());
+                        taskStmt.setString(7, task.getDueDate() != null ? task.getDueDate().toString() : null);
+                        taskStmt.setString(8, task.getCreatedAt().toString());
                         taskStmt.addBatch();
 
                         if (task.getHistory() != null) {
@@ -402,6 +415,7 @@ public class SqliteTaskRepository implements TaskRepository {
     private Task mapRowToTask(ResultSet rs) throws SQLException {
         Task task = new Task();
         task.setId(rs.getString("id"));
+        task.setUserId(rs.getString("user_id"));
         task.setTitle(rs.getString("title"));
         task.setDescription(rs.getString("description"));
         task.setPriority(Priority.valueOf(rs.getString("priority")));

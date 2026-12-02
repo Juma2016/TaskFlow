@@ -4,10 +4,16 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class DatabaseManager {
@@ -60,9 +66,34 @@ public class DatabaseManager {
                     stmt.execute(trimmed);
                 }
             }
+
+            ensureDefaultAdmin(conn);
+
             System.out.println("SQLite database and indexes initialized successfully (" + dbUrl + ")");
         } catch (Exception e) {
             throw new RuntimeException("Failed to initialize SQLite database: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureDefaultAdmin(Connection conn) throws SQLException {
+        try (PreparedStatement insertAdmin = conn.prepareStatement(
+                "INSERT OR IGNORE INTO users (id, username, password, role, created_at) VALUES (?, ?, ?, ?, ?)")) {
+            insertAdmin.setString(1, UUID.randomUUID().toString());
+            insertAdmin.setString(2, "admin");
+            insertAdmin.setString(3, hashPassword("taskflow"));
+            insertAdmin.setString(4, "ADMIN");
+            insertAdmin.setString(5, LocalDateTime.now().toString());
+            insertAdmin.executeUpdate();
+        }
+    }
+
+    static String hashPassword(String password) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(password.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 }

@@ -5,16 +5,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Task {
+
     private String id;
+    private String userId;
     private String title;
     private String description;
     private Priority priority;
-    private TaskStatus status;
     private LocalDateTime dueDate;
+    private TaskStatus status;
     private LocalDateTime createdAt;
     private List<TaskStatusHistory> history = new ArrayList<>();
 
     public Task() {
+    }
+
+    public Task(String id, String title, String description,
+                Priority priority, LocalDateTime dueDate,
+                TaskStatus status, LocalDateTime createdAt) {
+        this(id, null, title, description, priority, dueDate, status, createdAt);
+    }
+
+    public Task(String id, String userId, String title, String description,
+                Priority priority, LocalDateTime dueDate,
+                TaskStatus status, LocalDateTime createdAt) {
+
+        this.id = id;
+        this.userId = userId;
+        this.title = title;
+        this.description = description;
+        this.priority = priority;
+        this.dueDate = dueDate;
+        this.status = status;
+        this.createdAt = createdAt;
     }
 
     public String getId() {
@@ -49,20 +71,20 @@ public class Task {
         this.priority = priority;
     }
 
-    public TaskStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(TaskStatus status) {
-        this.status = status;
-    }
-
     public LocalDateTime getDueDate() {
         return dueDate;
     }
 
     public void setDueDate(LocalDateTime dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public TaskStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(TaskStatus status) {
+        this.status = status;
     }
 
     public LocalDateTime getCreatedAt() {
@@ -79,5 +101,13 @@ public class Task {
 
     public void setHistory(List<TaskStatusHistory> history) {
         this.history = history != null ? history : new ArrayList<>();
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
     }
 }
