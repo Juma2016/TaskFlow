@@ -7,6 +7,7 @@ import java.util.List;
 public class Task {
 
     private String id;
+    private String userId;
     private String title;
     private String description;
     private Priority priority;
@@ -21,8 +22,15 @@ public class Task {
     public Task(String id, String title, String description,
                 Priority priority, LocalDateTime dueDate,
                 TaskStatus status, LocalDateTime createdAt) {
+        this(id, null, title, description, priority, dueDate, status, createdAt);
+    }
+
+    public Task(String id, String userId, String title, String description,
+                Priority priority, LocalDateTime dueDate,
+                TaskStatus status, LocalDateTime createdAt) {
 
         this.id = id;
+        this.userId = userId;
         this.title = title;
         this.description = description;
         this.priority = priority;
@@ -93,5 +101,13 @@ public class Task {
 
     public void setHistory(List<TaskStatusHistory> history) {
         this.history = history != null ? history : new ArrayList<>();
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
     }
 }

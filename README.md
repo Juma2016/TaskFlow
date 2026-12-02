@@ -51,6 +51,41 @@ Der Coverage-Bericht liegt danach unter `target/site/jacoco/index.html`. Aktuell
 
 ## Projekt- und Paketstruktur
 
+<<<<<<< HEAD
+## Struktur und Qualitätskonventionen
+
+- src/main/java/com/taskflow/Main.java: Programmeinstieg und Beispielrouten.
+- pom.xml: Java-Zielversion 17, Javalin, Logging, Compiler und Startkonfiguration.
+- .vscode/settings.json: automatische Maven-Projektaktualisierung.
+- docs/: Qualitätsplanung und Fortschrittsdokumentation.
+- target/: generierte Dateien; durch .gitignore ausgeschlossen.
+
+Geplant: getrennte HTTP-, Geschäftslogik- und Datenzugriffsschichten; SQLite, Jackson, JUnit 5, Mockito, JaCoCo. Mindestens 80 % Testabdeckung bei Abnahme, keine bekannten kritischen Defekte, verständliche Benutzerdokumentation.
+
+## Repository und offene Abgabevoraussetzungen
+
+Aktuelles Repository: https://github.com/Juma2016/TaskFlow . Das Übungsblatt verlangt GitLab. Noch ist kein GitLab-Ziel bekannt und keine Zustimmung zur Plattformabweichung dokumentiert. Bestehende Historie und GitHub-origin wurden erhalten. Ein späteres GitLab-Ziel kann als zusätzlicher Remote ergänzt werden.
+
+Die Aufteilung der weiteren Arbeiten besprechen wir im Team.
+
+## Projektstruktur: Datenbank- und Modellschicht
+
+Die Persistenzschicht und die zugehörigen Datenmodelle von **TaskFlow** sind wie folgt strukturiert:
+
+| Paket / Datei | Zweck / Beschreibung |
+| :--- | :--- |
+| **`com.taskflow.db`** | **Datenbank- und Persistenzschicht (Data Logic)** |
+| `DatabaseManager.java` | Verwaltet SQLite-Verbindungen, aktiviert `WAL`-Modus, Foreign Keys sowie Busy-Timeout und initialisiert Tabellen und Indizes über `schema.sql`. |
+| `TaskRepository.java` | Definiert die Schnittstelle (Interface) für CRUD-Operationen, Filterabfragen, Statistiken und JSON-Backups zur Entkopplung von Geschäftslogik und Datenbank. |
+| `SqliteTaskRepository.java` | Implementiert `TaskRepository` mit JDBC (`PreparedStatement`), Transaktionssicherheit, dynamischen SQL-Filtern, Historien-Tracking und atomarem JSON-Backup/Restore. |
+| **`com.taskflow.model`** | **Datenmodelle und DTOs (Domain Models)** |
+| `Task.java` | Repräsentiert eine einzelne Aufgabe inklusive aller Attribute (ID, Titel, Beschreibung, Priorität, Status, Fälligkeits- und Erstellungsdatum) sowie der Änderungshistorie. |
+| `TaskStatusHistory.java` | Modelliert einen einzelnen Statuswechsel einer Aufgabe (alter Status, neuer Status, Zeitstempel) für die Nachvollziehbarkeit in der Detailansicht. |
+| `Priority.java` | Enum zur Definition der erlaubten Prioritätsstufen (`NIEDRIG`, `MITTEL`, `HOCH`). |
+| `TaskStatus.java` | Enum zur Definition der möglichen Aufgabenstatus (`OFFEN`, `IN_BEARBEITUNG`, `ABGESCHLOSSEN`). |
+| `TaskFilterCriteria.java` | Kapselt Such- und Filterkriterien (Status, Priorität, Fälligkeitszeitraum wie überfällig/heute/diese Woche, Suchbegriff) für Datenbankabfragen. |
+| `TaskStatistics.java` | Datentransferobjekt (DTO) zur Bündelung der aggregierten Aufgabenstatistiken (Anzahl pro Status, überfällige Aufgaben, Gesamtanzahl). |
+=======
 | Pfad / Package | Inhalt |
 |---|---|
 | `src/main/java/com/taskflow/Main.java` | Startpunkt der Anwendung (initialisiert DB, Service und startet Javalin auf Port 7070). |
@@ -64,3 +99,4 @@ Der Coverage-Bericht liegt danach unter `target/site/jacoco/index.html`. Aktuell
 | `src/main/resources/public/` | Ordner für die Web-Oberfläche (HTML/CSS/JS). |
 | `src/test/java/com/taskflow/` | Automatisierte Tests (`TaskApiTest`, `TaskServiceTest`, `TaskServiceMockitoTest`, `TaskValidatorTest`, `SqliteTaskRepositoryTest`). |
 | `docs/` | Qualitätsplan und Fortschrittsberichte. |
+>>>>>>> 38145ef934c840f9701b4b1ead8162a941a59c02
