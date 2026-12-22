@@ -30,7 +30,12 @@ public class Main {
         TaskService taskService = new TaskService(taskRepository);
 
         // Create and configure the Javalin application.
-        Javalin app = Javalin.create(config -> {
+        Javalin app = createApp(taskService);
+        app.start(7070);
+    }
+
+    public static Javalin createApp(TaskService taskService) {
+        return Javalin.create(config -> {
 
             // Handle invalid input and return HTTP 400.
             config.routes.exception(IllegalArgumentException.class,
@@ -189,7 +194,6 @@ public class Main {
 
         });
 
-        // Start the server on port 7070.
-        app.start(7070);
+        
     }
 }

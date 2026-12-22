@@ -1,6 +1,8 @@
 
 package com.taskflow.api;
 
+import com.taskflow.Main;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskflow.db.DatabaseManager;
@@ -24,7 +26,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class TaskApiTest {
+class TaskApiIT {
 
     private Javalin app;
     private HttpClient client;
@@ -52,115 +54,8 @@ class TaskApiTest {
         TaskService taskService = new TaskService(repository);
 
         // Create and configure the Javalin application.
-        app = Javalin.create(config -> {
+        app = Main.createApp(taskService);
 
-            // Handle invalid input and return HTTP 400.
-            config.routes.exception(IllegalArgumentException.class,
-                    (e, ctx) -> {
-                        ctx.status(400);
-                        ctx.json(java.util.Map.of(
-                                "error", e.getMessage()
-                        ));
-                    });
-
-            // Get all tasks.
-            config.routes.get("/api/tasks", ctx -> {
-                ctx.json(taskService.getAllTasks());
-            });
-
-            // Get task statistics.
-            config.routes.get("/api/tasks/stats", ctx -> {
-                ctx.json(taskService.getTaskStats());
-            });
-
-            // Get a task by its ID.
-            config.routes.get("/api/tasks/{id}", ctx -> {
-
-                String id = ctx.pathParam("id");
-
-                var task = taskService.getTaskById(id);
-
-                if (task.isPresent()) {
-                    ctx.json(task.get());
-                } else {
-                    ctx.status(404);
-                    ctx.json(java.util.Map.of(
-                            "error", "Task not found."
-                    ));
-                }
-            });
-
-            // Create a new task.
-            config.routes.post("/api/tasks", ctx -> {
-
-                CreateTaskRequest request =
-                        ctx.bodyAsClass(CreateTaskRequest.class);
-
-                TaskValidator.validate(request);
-
-                var task = taskService.createTask(
-                        request.getTitle(),
-                        request.getDescription(),
-                        request.getPriority(),
-                        request.getDueDate()
-                );
-
-                ctx.status(201);
-                ctx.json(task);
-            });
-
-            // Update an existing task.
-            config.routes.put("/api/tasks/{id}", ctx -> {
-
-                String id = ctx.pathParam("id");
-
-                CreateTaskRequest request =
-                        ctx.bodyAsClass(CreateTaskRequest.class);
-
-                TaskValidator.validate(request);
-
-                TaskStatus status = request.getStatus() != null
-                        ? request.getStatus()
-                        : TaskStatus.OFFEN;
-
-                var updatedTask = taskService.updateTask(
-                        id,
-                        request.getTitle(),
-                        request.getDescription(),
-                        request.getPriority(),
-                        request.getDueDate(),
-                        status
-                );
-
-                if (updatedTask.isPresent()) {
-                    ctx.json(updatedTask.get());
-                } else {
-                    ctx.status(404);
-                    ctx.json(java.util.Map.of(
-                            "error", "Task not found."
-                    ));
-                }
-            });
-
-            // Delete a task by its ID.
-            config.routes.delete("/api/tasks/{id}", ctx -> {
-
-                String id = ctx.pathParam("id");
-
-                boolean deleted = taskService.deleteTask(id);
-
-                if (deleted) {
-                    ctx.status(204);
-                } else {
-                    ctx.status(404);
-                    ctx.json(java.util.Map.of(
-                            "error", "Task not found."
-                    ));
-                }
-            });
-        });
-
-        // Start the server on a random available port.
         app.start(0);
 
         int port = app.port();
